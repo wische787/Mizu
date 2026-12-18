@@ -1,0 +1,14 @@
+#!/bin/bash
+# Baut mizu.apk ohne Gradle (aapt + javac + dx + apksigner). Braucht: openjdk-17-jdk, aapt, dalvik-exchange, zipalign, apksigner, android-sdk-platform-23
+set -e
+cd "$(dirname "$0")"
+AJ=/usr/lib/android-sdk/platforms/android-23/android.jar
+rm -rf gen classes out; mkdir -p gen classes out
+aapt package -f -M AndroidManifest.xml -S res -A assets -I $AJ -J gen -F out/base.apk
+javac -encoding UTF-8 --release 8 -nowarn -cp $AJ -d classes $(find gen -name R.java) src/app/mizu/player/*.java
+dalvik-exchange --dex --output=out/classes.dex classes
+(cd out && aapt add base.apk classes.dex >/dev/null)
+zipalign -f 4 out/base.apk out/aligned.apk
+[ -f mizu.keystore ] || keytool -genkeypair -keystore mizu.keystore -storepass mizu1234 -keypass mizu1234 -alias mizu -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mizu" >/dev/null 2>&1
+apksigner sign --ks mizu.keystore --ks-pass pass:mizu1234 --key-pass pass:mizu1234 --out mizu.apk out/aligned.apk
+echo gebaut: mizu.apk

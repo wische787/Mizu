@@ -1,0 +1,31 @@
+{
+  "name": "mizu",
+  "version": "1.0.0",
+  "description": "Mizu · Navidrome-Client",
+  "main": "electron/main.js",
+  "author": "Mizu",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --linux AppImage"
+  },
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "app.mizu.player",
+    "productName": "Mizu",
+    "files": [
+      "electron/**/*",
+      "assets/**/*",
+      "icons/**/*"
+    ],
+    "linux": {
+      "target": ["AppImage"],
+      "category": "AudioVideo",
+      "icon": "icons/icon.png",
+      "artifactName": "Mizu-${version}-${arch}.AppImage"
+    }
+  }
+}

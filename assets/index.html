@@ -111,6 +111,9 @@ input[type=range]{accent-color:var(--ac);width:100%}
  .grid{grid-template-columns:repeat(auto-fill,minmax(var(--gm,140px),1fr))}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#backall{position:fixed;top:12px;left:12px;z-index:60;display:none;align-items:center;gap:6px;padding:8px 14px;border-radius:99px;background:var(--gl);border:1px solid var(--ln);color:var(--tx);font-size:13px;backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);cursor:pointer}
+#backall.show{display:inline-flex}
+#backall:hover{background:var(--gl2)}
 
 #btns button,.fb button,#ext button{display:inline-grid;place-items:center;border-radius:50%;width:42px;height:42px;padding:0;background:var(--gl);border:1px solid var(--ln);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
 #btns button:hover,.fb button:hover,#ext button:hover{background:var(--gl2)}
@@ -220,6 +223,7 @@ nav #set{display:flex;gap:10px;align-items:center}
 </style>
 </head>
 <body>
+<button id="backall" title="Alles schließen">⌄ Alles schließen</button>
 <div id="app" style="display:contents"></div>
 <audio id="au" preload="auto"></audio>
 
@@ -488,7 +492,7 @@ function applyUI(){const r=document.documentElement.style,dk=ui.mode==='dark'||(
   for(const k of['dj','eq','ly','sl'])document.documentElement.classList.toggle('h-'+k,!!ui['h'+k]);
   const t=queue[idx];setBg(t&&t.coverArt);drawWf()}
 const SW=['#ff7396','#4fd6a0','#5ab4ff','#ffc14d','#b388ff'];
-function stOpen(o,tab){if(o)stRender(tab||'');$('#st').classList.toggle('open',o)}
+function stOpen(o,tab){if(o)stRender(tab||'');$('#st').classList.toggle('open',o);backallUI()}
 const sched=f=>document.hidden?setTimeout(f,100):requestAnimationFrame(f);
 const PRESETS={'Liquid Glass':{},
 'Nori':{accent:'#9fd8a8',mode:'dark',bg:'gradient',glass:25,blur:18,radius:20,bgc:'#0b130e',txc:'#e8f0e4'},
@@ -637,8 +641,8 @@ async function pkOpen(ids,label){if(!ids.length)return;if(offFlag){toast('Playli
   const e=$('#pk');let pl=[];try{pl=arr((await api('getPlaylists')).playlists.playlist)}catch(x){return}
   e.innerHTML=`<h3 style="margin:0 0 10px">${esc(label||'Zur Playlist hinzufügen')}</h3><div class="sr"><input class="s" id="pkn" placeholder="Neue Playlist" style="margin:0"><button id="pkc">Erstellen</button></div>`
    +pl.map(p=>`<button class="li" data-pid="${esc(p.id)}"><span><b>${esc(p.name)}</b><small>${p.songCount} Titel</small></span></button>`).join('')+`<div class="tabs"><button id="pkx">Abbrechen</button></div>`;
-  e.classList.add('open');const done=m=>{toast(m);e.classList.remove('open')};
-  $('#pkx').onclick=()=>e.classList.remove('open');
+  e.classList.add('open');backallUI();const done=m=>{toast(m);e.classList.remove('open');backallUI()};
+  $('#pkx').onclick=()=>{e.classList.remove('open');backallUI()};
   $('#pkc').onclick=async()=>{const n=$('#pkn').value.trim();if(!n)return toast('Bitte einen Namen eingeben');try{await api('createPlaylist',{name:n,songId:ids});done('Playlist erstellt: '+n)}catch(x){toast('Fehler: '+x.message)}};
   e.querySelectorAll('[data-pid]').forEach(b=>b.onclick=async()=>{try{await api('updatePlaylist',{playlistId:b.dataset.pid,songIdToAdd:ids});done(ids.length+' Titel hinzugefügt')}catch(x){toast('Fehler: '+x.message)}})}
 window.nCtl=c=>{if(c==='next')next(true);else if(c==='prev')prev();else if(au.src)au.paused?au.play():au.pause()};
@@ -718,7 +722,7 @@ async function getLyrics(t){if(t.id in lyrCache)return lyrCache[t.id];if(lyrOff[
     if(y)r={synced:!!y.synced,lines:arr(y.line).map(x=>({t:x.start,v:x.value}))}}catch(e){}
   if(!r)try{const v=(await api('getLyrics',{artist:t.artist,title:t.title})).lyrics?.value;if(v)r={synced:false,lines:v.split(/\r?\n/).map(x=>({v:x}))}}catch(e){}
   return lyrCache[t.id]=r}
-function toggleLyr(){lyrOn=!lyrOn;$('#fs').classList.toggle('lyr',lyrOn);$('#fly').classList.toggle('on',lyrOn);if(lyrOn)showLyrics()}
+function toggleLyr(){lyrOn=!lyrOn;$('#fs').classList.toggle('lyr',lyrOn);$('#fly').classList.toggle('on',lyrOn);if(lyrOn)showLyrics();backallUI()}
 async function showLyrics(){const t=queue[idx],ly=$('#ly');if(!t||!ly)return;ly.className='';ly.innerHTML='<p class="m">Lädt …</p>';lyr={lines:null,a:-2};
   const r=await getLyrics(t);if(queue[idx]!==t)return;
   if(!r||!r.lines.length){ly.innerHTML='<p class="m">Keine Lyrics gefunden.</p>';return}
@@ -734,7 +738,7 @@ document.addEventListener('touchstart',e=>{ty=e.target.closest('#fs')&&!e.target
 document.addEventListener('touchend',e=>{if(ty!=null&&e.changedTouches[0].clientY-ty>110)fsOpen(false);ty=null},{passive:true});
 document.addEventListener('click',e=>{if(e.target.closest('button')&&navigator.vibrate&&!ui.nohap)navigator.vibrate(8)});
 function toast(m){const t=$('#toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),5000)}
-function fsOpen(o){const f=$('#fs');if(f)f.classList.toggle('open',o);if(o)setTimeout(drawWf,60)}
+function fsOpen(o){const f=$('#fs');if(f)f.classList.toggle('open',o);if(o)setTimeout(drawWf,60);backallUI()}
 function setBg(id){const b=$('#bg');if(!b)return;if(ui.dyn&&id)dyn(id);b.style.opacity=0;setTimeout(()=>{b.style.backgroundImage=id?`url("${cover(id,200)}")`:'';b.style.opacity=id&&ui.bg==='cover'&&ui.sty==='glass'?ui.bgo/100:0},350)}
 function wire(){icons();$('#fpa').onclick=()=>{const t=queue[idx];if(t&&!t.url)pkOpen([t.id])};$('#offr').onclick=()=>{ui.om='auto';saveUI();applyOm()};$('#fdl').onclick=()=>{const t=queue[idx];if(!t)return;if(off[t.id])delOff(t.id);else if(dlTrack(t))toast('Download gestartet')};$('#set').onclick=$('#fset').onclick=()=>stOpen(true,'');$('#fsl').onclick=()=>stOpen(true,'play');$('#fly').onclick=toggleLyr;$('#ly').onclick=e=>{const q=e.target.closest('p[data-t]');if(q)au.currentTime=q.dataset.t/1000};$('#wf').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();if(au.duration)au.currentTime=au.duration*(e.clientX-r.left)/r.width};
   const on=(a,f)=>a.split(',').forEach(x=>$(x).onclick=f);
@@ -744,9 +748,9 @@ function wire(){icons();$('#fpa').onclick=()=>{const t=queue[idx];if(t&&!t.url)p
   on('#brp,#frp',()=>{repeat=(repeat+1)%3;['#brp','#frp'].forEach(x=>{$(x).classList.toggle('on',repeat>0);$(x).classList.toggle('one',repeat==2)})});
   ['#sk','#fsk'].forEach(x=>$(x).oninput=e=>{if(au.duration)au.currentTime=au.duration*e.target.value/1000});
   $('#vol').oninput=e=>{VOL=+e.target.value;ELS.forEach(x=>vol(x))};
-  on('#bq,#fq',()=>{$('#q').classList.toggle('open');renderQueue()});
+  on('#bq,#fq',()=>{$('#q').classList.toggle('open');renderQueue();backallUI()});
   on('#bst,#fst',toggleStar);on('#bdj,#fdj,#dj',()=>toggleDJ());on('#beq,#feq',()=>eqOpen(true));
-  $('#np').onclick=()=>fsOpen(true);$('#np').onkeydown=e=>e.key==='Enter'&&fsOpen(true);$('#fcl').onclick=()=>fsOpen(false)}
+  $('#np').onclick=()=>fsOpen(true);$('#np').onkeydown=e=>e.key==='Enter'&&fsOpen(true);$('#fcl').onclick=()=>{if($('#fs').classList.contains('lyr'))toggleLyr();fsOpen(false)}}
 /* Auto DJ: hängt ähnliche (oder zufällige) Titel an die Queue an */
 async function fillDJ(){if(djBusy)return;djBusy=true;
   try{if(offFlag){const hv=new Set(queue.slice(-60).map(x=>x.id));queue.push(...shufArr(offSongs()).filter(x=>!hv.has(x.id)).slice(0,20));renderQueue();return}const t=queue[idx];let s=[];
@@ -765,7 +769,7 @@ function eqStart(){if(ctx)return;const t=au.currentTime,was=!au.paused,has=!!au.
     filters=BANDS.map((f,i)=>{const b=ctx.createBiquadFilter();b.type=i==0?'lowshelf':i==9?'highshelf':'peaking';b.frequency.value=f;b.Q.value=1.1;return b});
     srcs.forEach(x=>x.connect(filters[0]));filters.reduce((a,b)=>(a.connect(b),b)).connect(ctx.destination)}catch(e){toast('Equalizer nicht verfügbar: '+e.message);return}
   if(has){au.load();au.addEventListener('loadedmetadata',()=>{au.currentTime=t;if(was)au.play()},{once:true})}}
-function eqOpen(o){if(o)eqRender();$('#eq').classList.toggle('open',o)}
+function eqOpen(o){if(o)eqRender();$('#eq').classList.toggle('open',o);backallUI()}
 function eqRender(){const e=$('#eq'),sv=()=>{try{localStorage.setItem('nori-eq',JSON.stringify(gains))}catch(x){}};
   e.innerHTML=`<div class="sh"><button id="eqx" aria-label="Zurück">${I('back',22)}</button><h2>Equalizer</h2><button id="eqt" class="${eqOn?'on':''}">${eqOn?'Aktiv':'Aus'}</button></div><div class="sb">
   <div class="tabs">${Object.keys(PRE).map(k=>`<button data-p="${k}">${k}</button>`).join('')}</div>
@@ -776,9 +780,13 @@ function eqRender(){const e=$('#eq'),sv=()=>{try{localStorage.setItem('nori-eq',
   e.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{gains=PRE[b.dataset.p].slice();sv();eqApply();eqRender()});
   e.querySelectorAll('[data-b]').forEach(r=>r.oninput=()=>{gains[+r.dataset.b]=+r.value;sv();eqApply()})}
 document.addEventListener('load',e=>e.target.tagName==='IMG'&&e.target.classList.add('ld'),true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){eqOpen(false);stOpen(false);fsOpen(false);$('#q')?.classList.remove('open')}});
-addEventListener('hashchange',()=>cfg&&route());
-offInit();applyUI();cfg&&cfg.url?shell():loginView();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#fs').classList.contains('lyr'))toggleLyr();eqOpen(false);stOpen(false);fsOpen(false);$('#q')?.classList.remove('open')}});
+function anyOpen(){return!!($('#pk')?.classList.contains('open')||$('#st')?.classList.contains('open')||$('#eq')?.classList.contains('open')||$('#q')?.classList.contains('open')||$('#fs')?.classList.contains('open'))}
+function backallUI(){const b=$('#backall');if(b)b.classList.toggle('show',anyOpen())}
+function closeAll(){if($('#fs')?.classList.contains('lyr'))toggleLyr();$('#pk')?.classList.remove('open');stOpen(false);eqOpen(false);$('#q')?.classList.remove('open');fsOpen(false);backallUI()}
+$('#backall').onclick=closeAll;
+addEventListener('hashchange',()=>{cfg&&route();backallUI()});
+offInit();applyUI();cfg&&cfg.url?shell():loginView();backallUI();
 </script>
 <script src="visualizer.js">
 window.__mizu = {

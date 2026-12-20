@@ -255,6 +255,18 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let cfg=null;try{cfg=JSON.parse(localStorage.getItem('nori-cfg')||'null')}catch(e){}
 let queue=[],idx=-1,shuffle=false,repeat=0,view='home',sub='newest';
 const fmt=s=>{if(s===Infinity)return '∞';s=Math.floor(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+/* Lesbarkeit: Textfarbe an Hintergrundhelligkeit anpassen */
+function lum(r,g,b){const a=[r,g,b].map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2]};
+function adjustTextContrast(){
+  const r=document.documentElement.style;
+  let bg=r.getPropertyValue('--bg').trim()||getComputedStyle(document.body).backgroundColor;
+  let m=bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if(!m){m=bg.match(/#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})/);if(m){m[1]=parseInt(m[1],16);m[2]=parseInt(m[2],16);m[3]=parseInt(m[3],16)}}
+  if(!m)return;
+  const l=lum(+m[1],+m[2],+m[3]);
+  if(l>0.5){r.setProperty('--tx','#14211a');r.setProperty('--mu','#506258')}
+  else{r.setProperty('--tx','#f2eddf');r.setProperty('--mu','#a9bbae')}
+}
 const arr=x=>x==null?[]:Array.isArray(x)?x:[x];
 
 let AUTH='';function auth(){if(!AUTH){const s=Math.random().toString(36).slice(2,10);AUTH=`u=${encodeURIComponent(cfg.user)}&t=${md5(cfg.pass+s)}&s=${s}&v=1.16.1&c=mizu&f=json`}return AUTH}
@@ -469,7 +481,7 @@ const FONTS={sys:'',serif:'Georgia,"Times New Roman",serif',mono:'ui-monospace,"
 let ui=JSON.parse(JSON.stringify(UI0)),stTab='',sleepAt=0,sleepEnd=false,sleepTm=null,lyr={lines:null,a:-2},lyrOn=false;const lyrCache={};
 try{Object.assign(ui,JSON.parse(localStorage.getItem('nori-ui')))}catch(e){}
 const saveUI=()=>{try{localStorage.setItem('nori-ui',JSON.stringify(ui))}catch(e){}};
-function applyUI(){const r=document.documentElement.style,dk=ui.mode==='dark'||(ui.mode==='auto'&&!matchMedia('(prefers-color-scheme:light)').matches),g=ui.glass/100;
+function applyUI(){const r=document.documentElement.style,dk=ui.mode==='dark'||(ui.mode==='auto'&&!matchMedia('(prefers-color-scheme:light)').matches),g=ui.glass/100;adjustTextContrast();
   const v=dk?{'--bg':'#09100c','--tx':'#f2eddf','--mu':'#a9bbae','--gl':`rgba(255,255,255,${.02+g*.15})`,'--gl2':`rgba(255,255,255,${.05+g*.25})`,'--ln':'rgba(255,255,255,.17)'}
     :{'--bg':'#e8eee4','--tx':'#14211a','--mu':'#506258','--gl':`rgba(255,255,255,${.25+g*.5})`,'--gl2':`rgba(255,255,255,${.5+g*.4})`,'--ln':'rgba(255,255,255,.8)'};
   for(const k in v)r.setProperty(k,v[k]);

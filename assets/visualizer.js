@@ -1,10 +1,9 @@
-// Mizu Visualizer – Feishin-Stil
-// Selbstständig: hängt sich an AudioContext, injiziert eigene Buttons.
+// Mizu Visualizer – Clean & dezent
+// Monochromatisch, subtil, in die Playbar integriert.
 (function () {
   'use strict';
 
-  // ─── Konfiguration ───
-  const STATES = ['off', 'bars', 'wave', 'dots'];   // Klick-Zyklus
+  const STATES = ['off', 'bars', 'wave', 'dots'];
   const LABELS = { off: 'Vis', bars: '≋', wave: '∿', dots: '∷' };
   let stateIdx = 0;
   let mode = 'off';
@@ -16,7 +15,6 @@
   let c2d = null;
 
   // ─── AudioContext abfangen ───
-  // Wird ausgeführt, bevor der App-Code (eqStart) einen AudioContext erzeugt.
   function hookAudioContext() {
     const Orig = window.AudioContext || window.webkitAudioContext;
     if (!Orig || Orig.__mizuHooked) return;
@@ -27,14 +25,12 @@
       a.fftSize = 256;
       a.smoothingTimeConstant = 0.85;
 
-      // AudioNode.prototype.connect patchen – einmal pro Context
       if (!ctx.__mizuPatched) {
         ctx.__mizuPatched = true;
         const origConnect = AudioNode.prototype.connect;
         AudioNode.prototype.connect = function (target, ...rest) {
           const r = origConnect.call(this, target, ...rest);
           try {
-            // Wenn irgendwer an ctx.destination anschließt, zapfen wir mit
             if (target === ctx.destination && this !== a) {
               origConnect.call(this, a);
               if (!analyser) {
@@ -62,7 +58,7 @@
     visHost = document.createElement('div');
     visHost.id = 'mizu-vis';
     visHost.style.cssText = `
-      position:fixed; left:0; right:0; height:64px;
+      position:fixed; left:0; right:0; height:34px;
       bottom: 12px;
       pointer-events:none; z-index:4;
       opacity:0; transition:opacity .4s ease;
@@ -87,7 +83,7 @@
 
   window.addEventListener('resize', updatePosition);
 
-  // ─── Zeichnen ───
+  // ─── Zeichnen (clean) ───
   function draw() {
     if (!active) { rafId = null; return; }
     if (!analyser || !canvas) {
@@ -109,41 +105,42 @@
     const data = new Uint8Array(n);
     analyser.getByteFrequencyData(data);
 
-    const accent = getComputedStyle(document.documentElement)
-      .getPropertyValue('--ac').trim() || '#ff7396';
+    // Dezentes Weiß statt knalliger Akzentfarbe
+    const tx = getComputedStyle(document.documentElement)
+      .getPropertyValue('--tx').trim() || '#f2eddf';
 
     if (mode === 'bars') {
-      const bars = 48, bw = w / bars;
-      c2d.fillStyle = accent;
+      const bars = 40, bw = w / bars;
+      c2d.fillStyle = tx;
       for (let i = 0; i < bars; i++) {
         const di = Math.floor(i * n / bars);
         const v = data[di] / 255;
-        const bh = v * h * 0.9;
-        c2d.globalAlpha = 0.35 + v * 0.65;
+        const bh = v * h * 0.8;
+        c2d.globalAlpha = 0.25 + v * 0.55;
         c2d.fillRect(i * bw + 1, h - bh, bw - 2, bh);
       }
       c2d.globalAlpha = 1;
     } else if (mode === 'wave') {
-      c2d.strokeStyle = accent;
-      c2d.lineWidth = 2;
+      c2d.strokeStyle = tx;
+      c2d.lineWidth = 1.5;
       c2d.beginPath();
       for (let i = 0; i < n; i++) {
         const x = i / (n - 1) * w;
-        const y = h - (data[i] / 255) * h;
+        const y = h / 2 + ((data[i] / 255) - 0.5) * h * 0.6;
         if (i === 0) c2d.moveTo(x, y); else c2d.lineTo(x, y);
       }
       c2d.stroke();
     } else if (mode === 'dots') {
-      c2d.fillStyle = accent;
-      const dots = 32;
+      c2d.fillStyle = tx;
+      const dots = 28;
       for (let i = 0; i < dots; i++) {
         const di = Math.floor(i * n / dots);
         const v = data[di] / 255;
         const x = (i + 0.5) * w / dots;
-        const y = h - v * h * 0.85;
-        c2d.globalAlpha = 0.3 + v * 0.7;
+        const y = h - v * h * 0.8;
+        c2d.globalAlpha = 0.25 + v * 0.55;
         c2d.beginPath();
-        c2d.arc(x, y, 3 + v * 4, 0, Math.PI * 2);
+        c2d.arc(x, y, 2 + v * 3, 0, Math.PI * 2);
         c2d.fill();
       }
       c2d.globalAlpha = 1;
@@ -155,13 +152,11 @@
   // ─── Start/Stop ───
   async function ensureAudio() {
     if (analyser) return true;
-    // EQ starten, falls vorhanden (erzeugt AudioContext → unser Hook greift)
     if (typeof window.eqStart === 'function') {
       try { window.eqStart(); } catch (e) {}
       await sleep(250);
       if (analyser) return true;
     }
-    // Fallback: EQ-Button klicken
     const eqBtn = document.getElementById('beq');
     if (eqBtn) {
       try { eqBtn.click(); } catch (e) {}
@@ -194,7 +189,7 @@
     if (visHost) visHost.style.opacity = '0';
   }
 
-  // ─── Toast (falls App keinen hat) ───
+  // ─── Toast ───
   function showToast(msg) {
     let t = document.getElementById('mizu-vis-toast');
     if (!t) {
@@ -246,7 +241,6 @@
           btn.classList.add('on');
           btn.textContent = LABELS[s];
         } else {
-          // zurück auf off
           stateIdx = 0;
           mode = 'off';
           btn.classList.remove('on');
@@ -281,7 +275,6 @@
   // ─── Boot ───
   function boot() {
     hookAudioContext();
-    // Warten, bis DOM der App da ist
     const iv = setInterval(() => {
       if (document.getElementById('ext') || document.querySelector('#fs .fb.sm')) {
         injectButtons();
@@ -291,9 +284,7 @@
     }, 400);
     setTimeout(() => clearInterval(iv), 20000);
 
-    // Bei Resize Position neu berechnen
     window.addEventListener('resize', updatePosition);
-    // Bei Playbar-Resize (compact/minimal modi) Position anpassen
     const bar = document.getElementById('bar');
     if (bar && 'ResizeObserver' in window) {
       new ResizeObserver(updatePosition).observe(bar);
@@ -306,7 +297,6 @@
     boot();
   }
 
-  // Globales API (für Debug/Tests)
   window.__mizuVis = {
     start, stop,
     get active() { return active; },

@@ -1,9 +1,10 @@
-// Mizu Visualizer – sanft, leuchtend, farbig
-// Spektralanzeige über der Playleiste, in Akzentfarbe mit Verlauf und weichem Übergang.
+// Mizu Visualizer – Feishin-Stil
+// Selbstständig: hängt sich an AudioContext, injiziert eigene Buttons.
 (function () {
   'use strict';
 
-  const STATES = ['off', 'bars', 'wave', 'dots'];
+  // ─── Konfiguration ───
+  const STATES = ['off', 'bars', 'wave', 'dots'];   // Klick-Zyklus
   const LABELS = { off: 'Vis', bars: '≋', wave: '∿', dots: '∷' };
   let stateIdx = 0;
   let mode = 'off';
@@ -13,9 +14,9 @@
   let visHost = null;
   let canvas = null;
   let c2d = null;
-  const prev = []; // letzte Werte pro Band für sanftes Überblenden
 
   // ─── AudioContext abfangen ───
+  // Wird ausgeführt, bevor der App-Code (eqStart) einen AudioContext erzeugt.
   function hookAudioContext() {
     const Orig = window.AudioContext || window.webkitAudioContext;
     if (!Orig || Orig.__mizuHooked) return;
@@ -26,12 +27,14 @@
       a.fftSize = 256;
       a.smoothingTimeConstant = 0.85;
 
+      // AudioNode.prototype.connect patchen – einmal pro Context
       if (!ctx.__mizuPatched) {
         ctx.__mizuPatched = true;
         const origConnect = AudioNode.prototype.connect;
         AudioNode.prototype.connect = function (target, ...rest) {
           const r = origConnect.call(this, target, ...rest);
           try {
+            // Wenn irgendwer an ctx.destination anschließt, zapfen wir mit
             if (target === ctx.destination && this !== a) {
               origConnect.call(this, a);
               if (!analyser) {
@@ -59,21 +62,11 @@
     visHost = document.createElement('div');
     visHost.id = 'mizu-vis';
     visHost.style.cssText = `
-      position:fixed; left:8px; right:8px; height:40px;
+      position:fixed; left:0; right:0; height:64px;
       bottom: 12px;
       pointer-events:none; z-index:4;
-      opacity:0; transition:opacity .55s cubic-bezier(.22,1,.36,1);
+      opacity:0; transition:opacity .4s ease;
       will-change:opacity;
-      background:linear-gradient(180deg,
-        color-mix(in srgb,var(--ac) 18%,transparent) 0%,
-        color-mix(in srgb,var(--ac) 7%,transparent) 50%,
-        transparent 100%);
-      border:1px solid color-mix(in srgb,var(--ac) 28%,transparent);
-      border-radius:16px;
-      backdrop-filter:blur(20px) saturate(140%);
-      -webkit-backdrop-filter:blur(20px) saturate(140%);
-      box-shadow:0 8px 24px rgba(0,0,0,.35),
-                 inset 0 1px 0 color-mix(in srgb,var(--ac) 35%,transparent);
     `;
     canvas = document.createElement('canvas');
     canvas.style.cssText = 'width:100%;height:100%;display:block;';
@@ -86,25 +79,13 @@
   function updatePosition() {
     if (!visHost) return;
     const bar = document.getElementById('bar');
-    visHost.style.bottom = bar ? (bar.getBoundingClientRect().height || 80) + 14 + 'px' : '12px';
+    if (bar) {
+      const h = bar.getBoundingClientRect().height || 80;
+      visHost.style.bottom = (h + 10) + 'px';
+    }
   }
 
   window.addEventListener('resize', updatePosition);
-
-  function accent() {
-    return getComputedStyle(document.documentElement)
-      .getPropertyValue('--ac').trim() || '#ff7396';
-  }
-
-  function rgba(hex, a) {
-    let c = hex.charAt(0) === '#' ? hex.slice(1) : hex;
-    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
-    return `rgba(${parseInt(c.slice(0, 2), 16)},${parseInt(c.slice(2, 4), 16)},${parseInt(c.slice(4, 6), 16)},${a})`;
-  }
-
-  function resetSmooth() {
-    for (let i = 0; i < prev.length; i++) prev[i] = 0;
-  }
 
   // ─── Zeichnen ───
   function draw() {
@@ -128,60 +109,44 @@
     const data = new Uint8Array(n);
     analyser.getByteFrequencyData(data);
 
-    const color = accent();
-    c2d.lineCap = 'round';
-    c2d.lineJoin = 'round';
+    const accent = getComputedStyle(document.documentElement)
+      .getPropertyValue('--ac').trim() || '#ff7396';
 
     if (mode === 'bars') {
-      const bars = 40, bw = w / bars;
+      const bars = 48, bw = w / bars;
+      c2d.fillStyle = accent;
       for (let i = 0; i < bars; i++) {
         const di = Math.floor(i * n / bars);
-        let v = data[di] / 255;
-        const p = prev[i] == null ? v : prev[i] * 0.4 + v * 0.6;
-        prev[i] = p;
-        if (p < 0.015) continue;
-        const bh = p * h * 0.92;
-        const g = c2d.createLinearGradient(0, h, 0, h - bh);
-        g.addColorStop(0, rgba(color, 0.45));
-        g.addColorStop(1, color);
-        c2d.fillStyle = g;
-        c2d.fillRect(i * bw + 3, h - bh, bw - 6, bh);
-        c2d.fillStyle = rgba(color, 0.85);
-        c2d.fillRect(i * bw + 3, h - bh, bw - 6, 2);
+        const v = data[di] / 255;
+        const bh = v * h * 0.9;
+        c2d.globalAlpha = 0.35 + v * 0.65;
+        c2d.fillRect(i * bw + 1, h - bh, bw - 2, bh);
       }
+      c2d.globalAlpha = 1;
     } else if (mode === 'wave') {
+      c2d.strokeStyle = accent;
+      c2d.lineWidth = 2;
       c2d.beginPath();
       for (let i = 0; i < n; i++) {
-        let v = data[i] / 255;
-        const p = prev[i] == null ? v : prev[i] * 0.45 + v * 0.55;
-        prev[i] = p;
         const x = i / (n - 1) * w;
-        const y = h / 2 + (p - 0.5) * h * 0.78;
+        const y = h - (data[i] / 255) * h;
         if (i === 0) c2d.moveTo(x, y); else c2d.lineTo(x, y);
       }
-      c2d.strokeStyle = color;
-      c2d.lineWidth = 2.2;
-      c2d.shadowColor = color;
-      c2d.shadowBlur = 10;
       c2d.stroke();
-      c2d.shadowBlur = 0;
     } else if (mode === 'dots') {
-      const dots = 26;
+      c2d.fillStyle = accent;
+      const dots = 32;
       for (let i = 0; i < dots; i++) {
         const di = Math.floor(i * n / dots);
-        let v = data[di] / 255;
-        const p = prev[i] == null ? v : prev[i] * 0.35 + v * 0.65;
-        prev[i] = p;
+        const v = data[di] / 255;
         const x = (i + 0.5) * w / dots;
-        const y = h - p * h * 0.92;
+        const y = h - v * h * 0.85;
+        c2d.globalAlpha = 0.3 + v * 0.7;
         c2d.beginPath();
-        c2d.arc(x, y, 2 + p * 4.5, 0, Math.PI * 2);
-        c2d.fillStyle = color;
-        c2d.shadowColor = color;
-        c2d.shadowBlur = 10;
+        c2d.arc(x, y, 3 + v * 4, 0, Math.PI * 2);
         c2d.fill();
       }
-      c2d.shadowBlur = 0;
+      c2d.globalAlpha = 1;
     }
 
     rafId = requestAnimationFrame(draw);
@@ -190,11 +155,13 @@
   // ─── Start/Stop ───
   async function ensureAudio() {
     if (analyser) return true;
+    // EQ starten, falls vorhanden (erzeugt AudioContext → unser Hook greift)
     if (typeof window.eqStart === 'function') {
       try { window.eqStart(); } catch (e) {}
       await sleep(250);
       if (analyser) return true;
     }
+    // Fallback: EQ-Button klicken
     const eqBtn = document.getElementById('beq');
     if (eqBtn) {
       try { eqBtn.click(); } catch (e) {}
@@ -210,7 +177,6 @@
     if (active) return;
     ensureCanvas();
     updatePosition();
-    resetSmooth();
     const ok = await ensureAudio();
     if (!ok) {
       showToast('Equalizer einmal aktivieren, dann Visualizer starten');
@@ -228,7 +194,7 @@
     if (visHost) visHost.style.opacity = '0';
   }
 
-  // ─── Toast ───
+  // ─── Toast (falls App keinen hat) ───
   function showToast(msg) {
     let t = document.getElementById('mizu-vis-toast');
     if (!t) {
@@ -275,12 +241,12 @@
         btn.textContent = LABELS.off;
       } else {
         mode = s;
-        resetSmooth();
         const ok = await start();
         if (ok) {
           btn.classList.add('on');
           btn.textContent = LABELS[s];
         } else {
+          // zurück auf off
           stateIdx = 0;
           mode = 'off';
           btn.classList.remove('on');
@@ -302,34 +268,20 @@
   }
 
   function injectButtons() {
-    const isMobile = window.matchMedia('(max-width: 760px)').matches;
     const ext = document.getElementById('ext');
-    // Desktop: in die Playleiste (#ext) neben den anderen Controls
-    if (!isMobile && ext && !document.getElementById('bvis')) {
+    if (ext && !document.getElementById('bvis')) {
       ext.appendChild(makeButton('bvis'));
     }
-    // Vollbild: eigener Button im Vollbild-Controls
     const fsSm = document.querySelector('#fs .fb.sm');
     if (fsSm && !document.getElementById('fvis')) {
       fsSm.appendChild(makeButton('fvis'));
-    }
-    // Mobile-Fallback: eigener sichtbarer Bereich direkt in der Playleiste (#bar),
-    // weil #ext auf Mobile per CSS ausgeblendet ist.
-    const bar = document.getElementById('bar');
-    if (bar && !document.getElementById('mizu-vis-fallback')) {
-      const fb = document.createElement('div');
-      fb.id = 'mizu-vis-fallback';
-      fb.style.cssText = 'display:flex;align-items:center;gap:6px;';
-      if (!document.getElementById('bvis')) {
-        fb.appendChild(makeButton('bvis'));
-      }
-      bar.insertBefore(fb, bar.firstChild);
     }
   }
 
   // ─── Boot ───
   function boot() {
     hookAudioContext();
+    // Warten, bis DOM der App da ist
     const iv = setInterval(() => {
       if (document.getElementById('ext') || document.querySelector('#fs .fb.sm')) {
         injectButtons();
@@ -339,7 +291,9 @@
     }, 400);
     setTimeout(() => clearInterval(iv), 20000);
 
+    // Bei Resize Position neu berechnen
     window.addEventListener('resize', updatePosition);
+    // Bei Playbar-Resize (compact/minimal modi) Position anpassen
     const bar = document.getElementById('bar');
     if (bar && 'ResizeObserver' in window) {
       new ResizeObserver(updatePosition).observe(bar);
@@ -352,6 +306,7 @@
     boot();
   }
 
+  // Globales API (für Debug/Tests)
   window.__mizuVis = {
     start, stop,
     get active() { return active; },
@@ -360,7 +315,7 @@
       stateIdx = (stateIdx + 1) % STATES.length;
       const s = STATES[stateIdx];
       if (s === 'off') { stop(); mode = 'off'; }
-      else { mode = s; resetSmooth(); start(); }
+      else { mode = s; start(); }
       syncButtons();
     }
   };

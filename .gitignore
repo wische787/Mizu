@@ -1,0 +1,13 @@
+# Build-Artefakte
+node_modules/
+dist/
+classes/
+gen/
+out/
+
+# Signierschlüssel — niemals committen
+*.keystore
+
+# APK ist ein Build-Produkt (build.sh erzeugt sie neu)
+mizu.apk
+mizu.apk.idsig

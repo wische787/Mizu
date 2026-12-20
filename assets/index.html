@@ -111,7 +111,7 @@ input[type=range]{accent-color:var(--ac);width:100%}
  .grid{grid-template-columns:repeat(auto-fill,minmax(var(--gm,140px),1fr))}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-#backall{position:fixed;top:12px;left:12px;z-index:60;display:none;align-items:center;gap:6px;padding:8px 14px;border-radius:99px;background:var(--gl);border:1px solid var(--ln);color:var(--tx);font-size:13px;backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);cursor:pointer}
+#backall{position:fixed;top:12px;right:12px;z-index:100;display:none;align-items:center;gap:6px;padding:8px 14px;border-radius:99px;background:var(--gl);border:1px solid var(--ln);color:var(--tx);font-size:13px;backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 #backall.show{display:inline-flex}
 #backall:hover{background:var(--gl2)}
 
@@ -780,11 +780,11 @@ function eqRender(){const e=$('#eq'),sv=()=>{try{localStorage.setItem('nori-eq',
   e.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{gains=PRE[b.dataset.p].slice();sv();eqApply();eqRender()});
   e.querySelectorAll('[data-b]').forEach(r=>r.oninput=()=>{gains[+r.dataset.b]=+r.value;sv();eqApply()})}
 document.addEventListener('load',e=>e.target.tagName==='IMG'&&e.target.classList.add('ld'),true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#fs').classList.contains('lyr'))toggleLyr();eqOpen(false);stOpen(false);fsOpen(false);$('#q')?.classList.remove('open')}});
 function anyOpen(){return!!($('#pk')?.classList.contains('open')||$('#st')?.classList.contains('open')||$('#eq')?.classList.contains('open')||$('#q')?.classList.contains('open')||$('#fs')?.classList.contains('open'))}
 function backallUI(){const b=$('#backall');if(b)b.classList.toggle('show',anyOpen())}
-function closeAll(){if($('#fs')?.classList.contains('lyr'))toggleLyr();$('#pk')?.classList.remove('open');stOpen(false);eqOpen(false);$('#q')?.classList.remove('open');fsOpen(false);backallUI()}
-$('#backall').onclick=closeAll;
+function goBack(){const fs=$('#fs');if(fs.classList.contains('lyr')){toggleLyr();backallUI();return}if($('#pk')?.classList.contains('open')){$('#pk').classList.remove('open');backallUI();return}if($('#st')?.classList.contains('open')){stOpen(false);return}if($('#eq')?.classList.contains('open')){eqOpen(false);return}if($('#q')?.classList.contains('open')){$('#q').classList.remove('open');backallUI();return}if(fs.classList.contains('open')){fsOpen(false);return}}
+$('#backall').onclick=goBack;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){goBack()}});
 addEventListener('hashchange',()=>{cfg&&route();backallUI()});
 offInit();applyUI();cfg&&cfg.url?shell():loginView();backallUI();
 </script>

@@ -259,13 +259,9 @@ const fmt=s=>{if(s===Infinity)return '∞';s=Math.floor(s||0);return Math.floor(
 function lum(r,g,b){const a=[r,g,b].map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2]};
 function adjustTextContrast(){
   const r=document.documentElement.style;
-  let bg=r.getPropertyValue('--bg').trim()||getComputedStyle(document.body).backgroundColor;
-  let m=bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-  if(!m){m=bg.match(/#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})/);if(m){m[1]=parseInt(m[1],16);m[2]=parseInt(m[2],16);m[3]=parseInt(m[3],16)}}
-  if(!m)return;
-  const l=lum(+m[1],+m[2],+m[3]);
-  if(l>0.5){r.setProperty('--tx','#14211a');r.setProperty('--mu','#506258')}
-  else{r.setProperty('--tx','#f2eddf');r.setProperty('--mu','#a9bbae')}
+  const dk=ui.mode==='dark'||(ui.mode==='auto'&&!matchMedia('(prefers-color-scheme:light)').matches);
+  if(dk){r.setProperty('--tx','#f2eddf');r.setProperty('--mu','#a9bbae')}
+  else{r.setProperty('--tx','#14211a');r.setProperty('--mu','#506258')}
 }
 const arr=x=>x==null?[]:Array.isArray(x)?x:[x];
 

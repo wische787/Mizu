@@ -110,37 +110,39 @@
       .getPropertyValue('--tx').trim() || '#f2eddf';
 
     if (mode === 'bars') {
-      const bars = 40, bw = w / bars;
+      const bars = 36, bw = w / bars;
       c2d.fillStyle = tx;
       for (let i = 0; i < bars; i++) {
         const di = Math.floor(i * n / bars);
         const v = data[di] / 255;
-        const bh = v * h * 0.8;
-        c2d.globalAlpha = 0.25 + v * 0.55;
+        const bh = v * h * 0.85;
+        c2d.globalAlpha = 0.35 + v * 0.6;
         c2d.fillRect(i * bw + 1, h - bh, bw - 2, bh);
       }
       c2d.globalAlpha = 1;
     } else if (mode === 'wave') {
       c2d.strokeStyle = tx;
-      c2d.lineWidth = 1.5;
+      c2d.lineWidth = 2;
       c2d.beginPath();
       for (let i = 0; i < n; i++) {
         const x = i / (n - 1) * w;
-        const y = h / 2 + ((data[i] / 255) - 0.5) * h * 0.6;
+        const y = h / 2 + ((data[i] / 255) - 0.5) * h * 0.7;
         if (i === 0) c2d.moveTo(x, y); else c2d.lineTo(x, y);
       }
+      c2d.globalAlpha = 0.6;
       c2d.stroke();
+      c2d.globalAlpha = 1;
     } else if (mode === 'dots') {
       c2d.fillStyle = tx;
-      const dots = 28;
+      const dots = 24;
       for (let i = 0; i < dots; i++) {
         const di = Math.floor(i * n / dots);
         const v = data[di] / 255;
         const x = (i + 0.5) * w / dots;
-        const y = h - v * h * 0.8;
-        c2d.globalAlpha = 0.25 + v * 0.55;
+        const y = h - v * h * 0.85;
+        c2d.globalAlpha = 0.35 + v * 0.6;
         c2d.beginPath();
-        c2d.arc(x, y, 2 + v * 3, 0, Math.PI * 2);
+        c2d.arc(x, y, 2.5 + v * 3.5, 0, Math.PI * 2);
         c2d.fill();
       }
       c2d.globalAlpha = 1;

@@ -432,7 +432,7 @@ async function route(){
   }catch(e){m.innerHTML=`<p class="msg">Fehler: ${esc(e.message)}</p><div class="act"><button onclick="location.hash='#/downloads'">Downloads öffnen</button></div>`}
 }
 /* ---------- Vollbild, Auto DJ, Equalizer ---------- */
-let lastId=null,dj=false,djBusy=false,eqOn=false,ctx=null,filters=[],tt;
+let lastId=null,dj=false,djBusy=false,eqOn=localStorage.getItem('nori-eqon')==='1',eqBlocked=false,ctx=null,filters=[],tt;
 const BANDS=[32,64,125,250,500,1000,2000,4000,8000,16000];
 const PRE={Flat:[0,0,0,0,0,0,0,0,0,0],Bass:[6,5,3,1,0,0,0,0,0,0],Vocal:[-2,-1,0,2,4,4,3,1,0,-1],Treble:[0,0,0,0,0,1,3,5,6,6],Loud:[5,3,0,-1,-1,0,2,4,5,4]};
 let gains;try{gains=JSON.parse(localStorage.getItem('nori-eq'))}catch(e){}
@@ -463,6 +463,7 @@ function onTrack(){const t=queue[idx];updateBar();renderQueue();drawWf();if(lyrO
     navigator.mediaSession.setActionHandler('nexttrack',()=>next(true));navigator.mediaSession.setActionHandler('previoustrack',prev)}
   if(!t.url)api('scrobble',{id:t.id,submission:false}).catch(()=>{})}
 function load(){const t=queue[idx];if(!t)return;mixing=null;pre=null;au._sc=null;
+  if(eqOn&&!ctx&&!eqBlocked)eqStart(); // EQ-Zustand nach Neustart automatisch reaktivieren
   ELS.forEach(e=>{if(e!==au){e.pause();e.removeAttribute('src')}});
   au._g=rg(t);au.playbackRate=1;vol(au);au.src=srcUrl(t);au.play().catch(()=>{});onTrack()}
 function pick(){if(!queue.length)return -1;if(idx<queue.length-1)return idx+1;return repeat==1?0:-1}
@@ -802,7 +803,7 @@ function eqApply(){filters.forEach((f,i)=>f.gain.value=eqOn?gains[i]:0)}
 function eqStart(){if(ctx)return;const t=au.currentTime,was=!au.paused,has=!!au.src;ELS.forEach(e=>e.crossOrigin='anonymous');
   try{ctx=new(window.AudioContext||window.webkitAudioContext)();const srcs=ELS.map(e=>ctx.createMediaElementSource(e));
     filters=BANDS.map((f,i)=>{const b=ctx.createBiquadFilter();b.type=i==0?'lowshelf':i==9?'highshelf':'peaking';b.frequency.value=f;b.Q.value=1.1;return b});
-    srcs.forEach(x=>x.connect(filters[0]));filters.reduce((a,b)=>(a.connect(b),b)).connect(ctx.destination)}catch(e){toast('Equalizer nicht verfügbar: '+e.message);return}
+    srcs.forEach(x=>x.connect(filters[0]));filters.reduce((a,b)=>(a.connect(b),b)).connect(ctx.destination)}catch(e){eqBlocked=true;toast('Equalizer nicht verfügbar: '+e.message);return}
   if(has){au.load();au.addEventListener('loadedmetadata',()=>{au.currentTime=t;if(was)au.play()},{once:true})}}
 function eqOpen(o){if(o)eqRender();$('#eq').classList.toggle('open',o)}
 function eqRender(){const e=$('#eq'),sv=()=>{try{localStorage.setItem('nori-eq',JSON.stringify(gains))}catch(x){}};
@@ -811,7 +812,7 @@ function eqRender(){const e=$('#eq'),sv=()=>{try{localStorage.setItem('nori-eq',
   <div class="bands">${BANDS.map((f,i)=>`<label><input type="range" min="-12" max="12" step="0.5" value="${gains[i]}" data-b="${i}" aria-label="${f} Hz"><small>${f>=1000?f/1000+'k':f}</small></label>`).join('')}</div>
   <p class="msg" style="font-size:13px">Der Equalizer wirkt auf alle Titel, auch bei der Überblendung.</p></div>`;
   $('#eqx').onclick=()=>eqOpen(false);
-  $('#eqt').onclick=()=>{eqOn=!eqOn;if(eqOn)eqStart();eqApply();eqRender()};
+  $('#eqt').onclick=()=>{eqOn=!eqOn;try{localStorage.setItem('nori-eqon',eqOn?'1':'0')}catch(x){};if(eqOn)eqStart();eqApply();eqRender()};
   e.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{gains=PRE[b.dataset.p].slice();sv();eqApply();eqRender()});
   e.querySelectorAll('[data-b]').forEach(r=>r.oninput=()=>{gains[+r.dataset.b]=+r.value;sv();eqApply()})}
 document.addEventListener('load',e=>e.target.tagName==='IMG'&&e.target.classList.add('ld'),true);

@@ -17,6 +17,9 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1100, height: 720, minWidth: 760, minHeight: 520,
     backgroundColor: '#09100c',
+    // Fenster-Icon, damit Taskbar/Fensterliste das Mizu-Logo zeigt
+    // statt des generischen Electron-Icons
+    icon: iconPath() || undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -26,6 +29,8 @@ function createWindow() {
     }
   });
   win.loadFile(path.join(__dirname, '..', 'assets', 'index.html'));
+  // Manche WMs übernehmen das Fenster-Icon erst nach dem Mappen – nochmal setzen
+  win.webContents.once('did-finish-load', () => { if (win) win.setIcon(iconPath()); });
   win.on('closed', () => { win = null; });
 }
 

@@ -166,6 +166,10 @@ ipcMain.on('mizu:playing', (_, p) => {
 
 /* ---------- App-Lifecycle ---------- */
 app.whenReady().then(() => {
+  // Electron-Standardmenü (File/Edit/View/Window/Help) entfernen –
+  // die Leiste saß oben im Fenster und sah nach Browser aus.
+  // Copy/Paste & Co. funktionieren in Eingabefeldern trotzdem (Blink).
+  Menu.setApplicationMenu(null);
   createWindow();
   createTray();
   globalShortcut.register('MediaPlayPause', () => sendCtl('toggle'));

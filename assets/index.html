@@ -67,7 +67,19 @@ input.s{max-width:460px;margin-bottom:18px}
 #btns .play,.fb .play{background:var(--tx);color:var(--bg);border-radius:50%;width:44px;height:44px;padding:0;font-size:16px}
 #btns .play:hover,.fb .play:hover{background:var(--tx);transform:scale(1.07)}
 #seek{display:flex;gap:8px;align-items:center;width:100%;font-size:12px;color:var(--mu)}
-input[type=range]{accent-color:var(--ac);width:100%}
+/* Slider im App-Look statt Browser-Standard (Electron/WebView auf Linux) */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:var(--gl2);border:1px solid var(--ln)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:15px;height:15px;margin-top:-5.5px;border-radius:50%;background:var(--ac);border:0;box-shadow:0 2px 10px color-mix(in srgb,var(--ac) 55%,transparent),inset 0 1px 0 rgba(255,255,255,.4);transition:transform .2s var(--ease)}
+input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
+input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:var(--gl2);border:1px solid var(--ln)}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--ac);border:0}
+input[type=range]:focus-visible{outline-offset:4px}
+/* Scrollbars dezent statt Chromium-Default */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--gl2);border-radius:99px;border:3px solid transparent;background-clip:content-box;min-height:40px}
+::-webkit-scrollbar-thumb:hover{background:var(--ln);border:3px solid transparent;background-clip:content-box}
 #ext{display:flex;gap:4px;justify-content:flex-end;align-items:center}
 #ext input{width:90px}
 #q{position:fixed;right:12px;top:12px;bottom:96px;width:min(360px,calc(100% - 24px));padding:16px;overflow:auto;z-index:30;transform:translateX(120%);opacity:0;transition:transform .5s var(--ease),opacity .3s}

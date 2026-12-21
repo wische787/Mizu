@@ -127,6 +127,10 @@ input[type=range]{accent-color:var(--ac);width:100%}
 @media (max-width:760px){
  #q{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:72dvh;transform:translateY(120%)}
  #q.open{transform:none}
+ /* Warteschlange & Playlist-Auswahl: fast deckend, damit Text auch bei
+    schwachem/fehlendem Backdrop-Blur lesbar bleibt */
+ #q,#pk{background:linear-gradient(0deg,var(--gl),var(--gl)),color-mix(in srgb,var(--bg) 85%,transparent)}
+ #q .eh{background:color-mix(in srgb,var(--bg) 90%,transparent)}
  #bar{grid-template-columns:minmax(0,1fr) auto auto}
  #ext{display:contents}
  #ext>:not(#bq){display:none}
@@ -187,6 +191,11 @@ nav #set{display:flex;gap:10px;align-items:center}
 .li{display:flex;align-items:center;gap:12px;width:100%;padding:14px;margin-bottom:8px;border-radius:var(--r);background:var(--gl);border:1px solid var(--ln);text-align:left}
 .li span{flex:1}.li b{display:block}.li small{color:var(--mu)}
 @media (min-width:760px){#st,#eq{left:50%;right:auto;top:5vh;bottom:5vh;width:min(680px,94vw);border-radius:var(--r);transform:translate(-50%,24px)}#st.open,#eq.open{transform:translate(-50%,0)}}
+/* Fallback: ohne Backdrop-Blur deckender Hintergrund, damit Glasflächen lesbar bleiben */
+@supports not ((-webkit-backdrop-filter:blur(2px)) or (backdrop-filter:blur(2px))){
+ nav,main,#bar,#q,#eq,#st,#pk,.login,#toast{background:color-mix(in srgb,var(--bg) 92%,transparent)}
+ #q .eh{background:color-mix(in srgb,var(--bg) 95%,transparent)}
+}
 :is(.sty-mono,.sty-flat,.sty-outline) :is(nav,main,#bar,#q,#eq,#st,.login){-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .sty-flat :is(nav,main,#bar,#q,#eq,#st,.login){background:var(--sf);border-color:transparent}
 .sty-mono :is(nav,main,#bar,#q,#eq,#st,.login){background:var(--bg);border-color:var(--tx)}

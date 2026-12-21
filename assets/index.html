@@ -70,6 +70,7 @@ input.s{max-width:460px;margin-bottom:18px}
 input[type=range]{accent-color:var(--ac);width:100%}
 #ext{display:flex;gap:4px;justify-content:flex-end;align-items:center}
 #ext input{width:90px}
+#volv{font-size:12px;color:var(--mu);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
 #q{position:fixed;right:12px;top:12px;bottom:96px;width:min(360px,calc(100% - 24px));padding:16px;overflow:auto;z-index:30;transform:translateX(120%);opacity:0;transition:transform .5s var(--ease),opacity .3s}
 #q.open{transform:none;opacity:1}
 #fs{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 45%,transparent);-webkit-backdrop-filter:blur(40px) saturate(1.8);backdrop-filter:blur(40px) saturate(1.8);transform:translateY(105%);visibility:hidden;transition:transform .6s var(--ease),visibility 0s linear .6s}
@@ -334,7 +335,7 @@ function shell(){
    <button class="play" id="bpl" title="Play/Pause">▶</button><button id="bnx" title="Weiter">⏭</button>
    <button id="brp" title="Wiederholen">↻</button></div>
    <div id="seek"><span id="cur">0:00</span><input type="range" id="sk" min="0" max="1000" value="0"><span id="dur">0:00</span></div></div>
-  <div id="ext"><button id="bst" title="Favorit">☆</button><button id="bdj" title="Auto DJ">DJ</button><button id="beq">EQ</button><input type="range" id="vol" min="0" max="1" step="0.01" value="1" title="Lautstärke"><button id="bq">Queue</button></div></div>
+  <div id="ext"><button id="bst" title="Favorit">☆</button><button id="bdj" title="Auto DJ">DJ</button><button id="beq">EQ</button><input type="range" id="vol" min="0" max="100" step="1" value="100" title="Lautstärke"><span id="volv">100%</span><button id="bq">Queue</button></div></div>
   <aside id="q"></aside>
   <section id="fs"><button class="x" id="fcl" aria-label="Schließen">⌄</button><div id="fcov"></div><div id="ly"></div>
    <div class="ft"><b id="ftt"></b><span id="far"></span><small id="fal"></small></div>
@@ -453,7 +454,7 @@ function icons(){const m={'#bsh,#fsh':'shuffle','#bpr,#fpr':'prev','#bnx,#fnx':'
   $('#fdj').innerHTML=I('dj',18)+'<span>Auto DJ</span>';$('#feq').innerHTML=I('eq',18)+'<span>EQ</span>';$('#fq').innerHTML=I('queue',18)+'<span>Queue</span>';$('#fly').innerHTML=I('lyrics',18)+'<span>Lyrics</span>';$('#fset').innerHTML=I('gear',18);$('#fdl').innerHTML=I('download',18);$('#fpa').innerHTML=I('add',18);$('#set').innerHTML=I('gear',20)+'<span>Einstellungen</span>';[['#fst','Favorit'],['#fdj','Auto DJ'],['#feq','Equalizer'],['#fq','Warteschlange'],['#fly','Lyrics'],['#fsl','Sleep-Timer'],['#fdl','Offline speichern'],['#fpa','Zur Playlist'],['#fset','Einstellungen']].forEach(([a,n])=>{$(a).title=n;$(a).setAttribute('aria-label',n)});sleepUI()}
 document.addEventListener('click',e=>{const q=$('#q');if(q&&q.classList.contains('open')&&!e.composedPath().includes(q)&&!e.target.closest('#bq,#fq'))q.classList.remove('open')});
 /* ---------- AutoMix, ReplayGain, Zeitleiste ---------- */
-let VOL=1,SF=1,mixing=null,set={fade:6,beat:true,rg:true};
+let VOL=(v=>isNaN(v)?1:Math.max(0,Math.min(1,v)))(parseFloat(localStorage.getItem('nori-vol'))),SF=1,mixing=null,set={fade:6,beat:true,rg:true};
 try{Object.assign(set,JSON.parse(localStorage.getItem('nori-mix')))}catch(e){}
 const rg=t=>{const g=t&&t.replayGain,v=g&&(g.trackGain!=null?g.trackGain:g.albumGain);return set.rg&&v!=null?Math.min(1,Math.pow(10,v/20)):1};
 function vol(el,f=1){el.volume=Math.max(0,Math.min(1,VOL*SF*(el._g||1)*f))}
@@ -783,7 +784,9 @@ function wire(){icons();$('#fpa').onclick=()=>{const t=queue[idx];if(t&&!t.url)p
   on('#bsh,#fsh',()=>setShuffle(!shuffle));
   on('#brp,#frp',()=>{repeat=(repeat+1)%3;['#brp','#frp'].forEach(x=>{$(x).classList.toggle('on',repeat>0);$(x).classList.toggle('one',repeat==2)})});
   ['#sk','#fsk'].forEach(x=>$(x).oninput=e=>{if(au.duration)au.currentTime=au.duration*e.target.value/1000});
-  $('#vol').oninput=e=>{VOL=+e.target.value;ELS.forEach(x=>vol(x))};
+  const volSync=()=>{$('#volv').textContent=$('#vol').value+'%';$('#vol').title='Lautstärke '+$('#vol').value+'%'};
+$('#vol').value=Math.round(VOL*100);volSync();
+$('#vol').oninput=e=>{VOL=+e.target.value/100;volSync();try{localStorage.setItem('nori-vol',VOL)}catch(x){};ELS.forEach(x=>vol(x))};
   on('#bq,#fq',()=>{$('#q').classList.toggle('open');renderQueue()});
   on('#bst,#fst',toggleStar);on('#bdj,#fdj,#dj',()=>toggleDJ());on('#beq,#feq',()=>eqOpen(true));
   $('#np').onclick=()=>fsOpen(true);$('#np').onkeydown=e=>e.key==='Enter'&&fsOpen(true);$('#fcl').onclick=()=>{if($('#fs').classList.contains('lyr'))toggleLyr();fsOpen(false)}}

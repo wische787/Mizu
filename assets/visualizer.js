@@ -112,6 +112,14 @@
     c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     c2d.clearRect(0, 0, w, h);
 
+    // AudioContext kann suspender werden (Tab-Wechsel, Unterbrechung):
+    // wenn die App spielt, wiederwecken – sonst bleibt der Visualizer flach
+    const cx = window.__mizuAudioCtx;
+    const au = document.getElementById('au');
+    if (cx && cx.state === 'suspended' && au && !au.paused) {
+      cx.resume().catch(() => {});
+    }
+
     const n = analyser.frequencyBinCount;
     const data = new Uint8Array(n);
     analyser.getByteFrequencyData(data);
@@ -186,9 +194,14 @@
   function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
   async function start() {
-    if (active) return;
     ensureCanvas();
     updatePosition();
+    // Bereits aktiv: Moduswechsel nur übernehmen, nicht als Fehler werten
+    // (sonst resetet der Klick-Handler auf „off" und es wird nichts gezeichnet)
+    if (active) {
+      if (!rafId) draw();
+      return true;
+    }
     const ok = await ensureAudio();
     if (!ok) {
       showToast('Equalizer einmal aktivieren, dann Visualizer starten');

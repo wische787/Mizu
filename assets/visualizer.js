@@ -62,7 +62,7 @@
     visHost = document.createElement('div');
     visHost.id = 'mizu-vis';
     visHost.style.cssText = `
-      position:fixed; left:0; right:0; height:64px;
+      position:fixed; left:0; right:0; height:clamp(40px,9vh,64px);
       bottom: 12px;
       pointer-events:none; z-index:4;
       opacity:0; transition:opacity .4s ease;
@@ -80,9 +80,16 @@
     if (!visHost) return;
     const bar = document.getElementById('bar');
     if (bar) {
-      const h = bar.getBoundingClientRect().height || 80;
-      visHost.style.bottom = (h + 10) + 'px';
+      // Position relativ zur OBERKANTE der Playerbar im Viewport –
+      // funktioniert auch, wenn die Bar nicht bündig unten sitzt
+      // (mobiles Layout unter 760px: Nav unter der Bar, Window-Resize).
+      const r = bar.getBoundingClientRect();
+      if (r.height > 0) {
+        visHost.style.bottom = Math.max(8, window.innerHeight - r.top + 8) + 'px';
+        return;
+      }
     }
+    visHost.style.bottom = '12px';
   }
 
   window.addEventListener('resize', updatePosition);
@@ -118,14 +125,19 @@
       for (let i = 0; i < bars; i++) {
         const di = Math.floor(i * n / bars);
         const v = data[di] / 255;
-        const bh = v * h * 0.9;
+        const bh = Math.max(2, v * h * 0.9);
         c2d.globalAlpha = 0.35 + v * 0.65;
-        c2d.fillRect(i * bw + 1, h - bh, bw - 2, bh);
+        const x = i * bw + 1, y = h - bh, ww = bw - 2, r = Math.min(2.5, ww / 2);
+        c2d.beginPath();
+        c2d.roundRect ? c2d.roundRect(x, y, ww, bh, r) : c2d.rect(x, y, ww, bh);
+        c2d.fill();
       }
       c2d.globalAlpha = 1;
     } else if (mode === 'wave') {
       c2d.strokeStyle = accent;
       c2d.lineWidth = 2;
+      c2d.lineJoin = 'round';
+      c2d.lineCap = 'round';
       c2d.beginPath();
       for (let i = 0; i < n; i++) {
         const x = i / (n - 1) * w;
@@ -291,14 +303,20 @@
     }, 400);
     setTimeout(() => clearInterval(iv), 20000);
 
-    // Bei Resize Position neu berechnen
-    window.addEventListener('resize', updatePosition);
+    // Bei Resize Position neu berechnen (Listener schon global registriert)
     // Bei Playbar-Resize (compact/minimal modi) Position anpassen
     const bar = document.getElementById('bar');
     if (bar && 'ResizeObserver' in window) {
       new ResizeObserver(updatePosition).observe(bar);
     }
   }
+
+  // Wenn der Browser rAF ausgeschaltet hat (Tab verborgen, Fenster
+  // minimiert): Loop nach Rückkehr fortsetzen, sonst „stoppt" der
+  // Visualizer scheinbar zufällig.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && active && !rafId) draw();
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

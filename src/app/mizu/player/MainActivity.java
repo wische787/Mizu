@@ -1,6 +1,11 @@
 package app.mizu.player;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -21,6 +26,9 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     WebView w;
     static MainActivity inst;
+    /** System-MediaSession: Sperrbildschirm, Benachrichtigung und Kopfhörertasten. */
+    static MediaSession session;
+    static String lastTitle = "Mizu", lastArtist = "Bereit";
 
     /** Tasten der Benachrichtigung -> JavaScript (nCtl). */
     static void ctl(final String cmd) {
@@ -42,8 +50,45 @@ public class MainActivity extends Activity {
             PlayService.title = title; PlayService.artist = artist; PlayService.playing = true;
             PlayService.refresh(getApplicationContext());
         }
+        /** Titel/Interpret/Album für Sperrbildschirm + Mediensteuerung. */
+        @JavascriptInterface public void meta(String title, String artist, String album) {
+            lastTitle = title == null ? "" : title;
+            lastArtist = artist == null ? "" : artist;
+            MediaMetadata.Builder mb = new MediaMetadata.Builder()
+                .putText(MediaMetadata.METADATA_KEY_TITLE, lastTitle)
+                .putText(MediaMetadata.METADATA_KEY_ARTIST, lastArtist);
+            if (album != null && album.length() > 0) mb.putText(MediaMetadata.METADATA_KEY_ALBUM, album);
+            try { if (session != null) session.setMetadata(mb.build()); } catch (Exception e) { }
+        }
+        /** Cover (als URL) laden und der MediaSession als Albumbild geben. */
+        @JavascriptInterface public void art(final String url) {
+            if (url == null || url.length() < 5) return;
+            ex.execute(new Runnable() { public void run() {
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(10000); c.setReadTimeout(15000);
+                    if (c.getResponseCode() != 200) return;
+                    Bitmap bm = BitmapFactory.decodeStream(c.getInputStream());
+                    if (bm == null || session == null) return;
+                    session.setMetadata(new MediaMetadata.Builder()
+                        .putText(MediaMetadata.METADATA_KEY_TITLE, lastTitle)
+                        .putText(MediaMetadata.METADATA_KEY_ARTIST, lastArtist)
+                        .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, bm)
+                        .build());
+                } catch (Exception e) { }
+            }});
+        }
         @JavascriptInterface public void playing(boolean p) {
             PlayService.playing = p;
+            if (session != null) try {
+                session.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
+                        | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT
+                        | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+                    .setState(p ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                        PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                    .build());
+            } catch (Exception e) { }
             PlayService.refresh(getApplicationContext());
         }
         @JavascriptInterface public String dir() { return "file://" + folder().getAbsolutePath() + "/"; }
@@ -124,6 +169,18 @@ public class MainActivity extends Activity {
         w.setWebViewClient(new WebViewClient());
         w.setWebChromeClient(new WebChromeClient());
         w.loadUrl("file:///android_asset/index.html");
+        if (session == null) {
+            session = new MediaSession(this, "Mizu");
+            session.setCallback(new MediaSession.Callback() {
+                // void-Variante: passt auf alter android.jar (API 23) und wird
+                // auf neueren APIs weiterhin korrekt aufgerufen
+                @Override public void onPlay() { ctl("play"); }
+                @Override public void onPause() { ctl("pause"); }
+                @Override public void onSkipToNext() { ctl("next"); }
+                @Override public void onSkipToPrevious() { ctl("prev"); }
+            });
+            session.setActive(true);
+        }
         PlayService.start(this);
     }
 

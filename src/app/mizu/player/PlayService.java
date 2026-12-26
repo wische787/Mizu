@@ -48,7 +48,11 @@ public class PlayService extends Service {
             b.addAction(android.R.drawable.ic_media_previous, "Zurück", act("prev", 1));
             b.addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pause" : "Play", act("toggle", 2));
             b.addAction(android.R.drawable.ic_media_next, "Weiter", act("next", 3));
-            b.setStyle(new Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2));
+            Notification.MediaStyle ms = new Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2);
+            if (MainActivity.session != null) try {
+                ms.setMediaSession(MainActivity.session.getSessionToken());
+            } catch (Exception e) { }
+            b.setStyle(ms);
             startForeground(1, b.build());
         } catch (Exception e) { }
         return START_STICKY;

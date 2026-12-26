@@ -391,7 +391,8 @@ function renderQueue(){const q=$('#q');if(!q)return;
   q.innerHTML='<div class="eh"><h2>Warteschlange</h2><div><button id="qpl">+ Playlist</button><button id="qx" aria-label="Schließen">'+I('close',20)+'</button></div></div>'+(queue.length?queue.map((t,i)=>`<div class="row ${i==idx?'cur':''}" data-i="${i}"><span class="n">${i+1}</span><div class="t">${esc(t.title)}<br><small>${esc(t.artist)}</small></div><small>${fmt(t.duration)}</small></div>`).join(''):'<p class="msg">Leer.</p>');
   q.querySelectorAll('.row').forEach(r=>r.onclick=()=>{idx=+r.dataset.i;load()});$('#qx').onclick=()=>q.classList.remove('open');$('#qpl').onclick=()=>pkOpen(queue.filter(x=>!x.url).map(x=>x.id),'Queue als Playlist speichern');const c=q.querySelector('.cur');if(c&&q.classList.contains('open'))c.scrollIntoView({block:'nearest'})}
 
-function tick(){if(!$('#cur'))return;const c=fmt(au.currentTime),d=fmt(au.duration),p=au.duration?au.currentTime/au.duration*1000:0;
+function tick(){if(ctx&&ctx.state!=='running'&&!au.paused)ctx.resume().catch(()=>{}); // Watchdog: EQ-Audio wiederwecken, falls Android den Context im Hintergrund angehalten hat
+  if(!$('#cur'))return;const c=fmt(au.currentTime),d=fmt(au.duration),p=au.duration?au.currentTime/au.duration*1000:0;
   ['#cur','#fcur'].forEach(x=>$(x).textContent=c);['#dur','#fdur'].forEach(x=>$(x).textContent=d);['#sk','#fsk'].forEach(x=>$(x).value=p);$('#bar').style.setProperty('--p',p/10+'%');drawWf();lyrSync();scrobbleCheck();automix();gapless();if(Date.now()-lastSave>10000){lastSave=Date.now();saveQ()}}
 document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(e.code==='Space'){e.preventDefault();$('#bpl')?.click()}});
@@ -476,7 +477,7 @@ try{Object.assign(set,JSON.parse(localStorage.getItem('nori-mix')))}catch(e){}
 const rg=t=>{const g=t&&t.replayGain,v=g&&(g.trackGain!=null?g.trackGain:g.albumGain);return set.rg&&v!=null?Math.min(1,Math.pow(10,v/20)):1};
 function vol(el,f=1){el.volume=Math.max(0,Math.min(1,VOL*SF*(el._g||1)*f))}
 const srcUrl=t=>t.url||(off[t.id]?offDir()+off[t.id].f:`${base()}stream?${auth()}&id=${encodeURIComponent(t.id)}`);
-function onTrack(){const t=queue[idx];updateBar();renderQueue();drawWf();if(lyrOn)showLyrics();if(window.Android&&Android.track)try{Android.track(t.title||'',t.artist||'')}catch(e){}if(dj&&queue.length-idx<=3)fillDJ();
+function onTrack(){const t=queue[idx];updateBar();renderQueue();drawWf();if(lyrOn)showLyrics();if(window.Android&&Android.track)try{Android.track(t.title||'',t.artist||'')}catch(e){}if(window.Android&&Android.meta)try{Android.meta(t.title||'',t.artist||'',t.album||'')}catch(e){}if(window.Android&&Android.art)try{Android.art(cover(t.coverArt,300))}catch(e){}if(dj&&queue.length-idx<=3)fillDJ();
   if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:t.coverArt?[{src:cover(t.coverArt,300),sizes:'300x300'}]:[]});
     navigator.mediaSession.setActionHandler('nexttrack',()=>next(true));navigator.mediaSession.setActionHandler('previoustrack',prev)}
   if(!t.url)api('scrobble',{id:t.id,submission:false}).catch(()=>{})}
@@ -517,8 +518,9 @@ function mixBind(e,re){const sv=()=>{try{localStorage.setItem('nori-mix',JSON.st
   $('#bt').onclick=()=>{set.beat=!set.beat;sv();re()};
   $('#rgb').onclick=()=>{set.rg=!set.rg;sv();ELS.forEach(x=>{x._g=x===au?rg(queue[idx]):1;vol(x)});re()}}
 ELS.forEach(e=>{e.preload='auto';
-  e.addEventListener('play',()=>{if(ctx)ctx.resume();if(e===au)updateBar()});
-  e.addEventListener('pause',()=>{if(e===au)updateBar()});
+  e.addEventListener('play',()=>{if(ctx)ctx.resume();if(e===au){updateBar();try{window.Android&&Android.playing&&Android.playing(true)}catch(x){}}});
+  e.addEventListener('playing',()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})});
+  e.addEventListener('pause',()=>{if(e===au){updateBar();try{window.Android&&Android.playing&&Android.playing(false)}catch(x){}}});
   e.addEventListener('ended',()=>{if(e===au)next(false)});
   e.addEventListener('timeupdate',()=>{if(e===au)tick()});
   e.addEventListener('error',()=>{if(e===au&&e.getAttribute('src'))toast(ctx?'Stream blockiert: Für den Equalizer muss der Server CORS erlauben oder der Client auf derselben Domain laufen.':'Titel konnte nicht geladen werden.')})});
@@ -699,7 +701,7 @@ async function pkOpen(ids,label){if(!ids.length)return;if(offFlag){toast('Playli
   $('#pkx').onclick=()=>{e.classList.remove('open')};
   $('#pkc').onclick=async()=>{const n=$('#pkn').value.trim();if(!n)return toast('Bitte einen Namen eingeben');try{await api('createPlaylist',{name:n,songId:ids});done('Playlist erstellt: '+n)}catch(x){toast('Fehler: '+x.message)}};
   e.querySelectorAll('[data-pid]').forEach(b=>b.onclick=async()=>{try{await api('updatePlaylist',{playlistId:b.dataset.pid,songIdToAdd:ids});done(ids.length+' Titel hinzugefügt')}catch(x){toast('Fehler: '+x.message)}})}
-window.nCtl=c=>{if(c==='next')next(true);else if(c==='prev')prev();else if(au.src)au.paused?au.play():au.pause()};
+window.nCtl=c=>{if(c==='next')next(true);else if(c==='prev')prev();else if(c==='play'){if(au.src)au.play()}else if(c==='pause'){au.pause()}else if(au.src)au.paused?au.play():au.pause()};
 /* ---- Offline-Modus: Verbindungstest (5 s), gespeicherte Alben/Künstler/Playlists ---- */
 let offFlag=false,pls={},lyrOff={},retryTm=null;
 try{pls=JSON.parse(localStorage.getItem('mizu-pls'))||{}}catch(e){}
@@ -828,6 +830,9 @@ function eqStart(){if(ctx)return;const t=au.currentTime,was=!au.paused,has=!!au.
   try{ctx=new(window.AudioContext||window.webkitAudioContext)();const srcs=ELS.map(e=>ctx.createMediaElementSource(e));
     filters=BANDS.map((f,i)=>{const b=ctx.createBiquadFilter();b.type=i==0?'lowshelf':i==9?'highshelf':'peaking';b.frequency.value=f;b.Q.value=1.1;return b});
     srcs.forEach(x=>x.connect(filters[0]));filters.reduce((a,b)=>(a.connect(b),b)).connect(ctx.destination)}catch(e){eqBlocked=true;toast('Equalizer nicht verfügbar: '+e.message);return}
+  /* Android/WebView kann den AudioContext im Hintergrund unterbrechen (Sperrbildschirm,
+     App-Wechsel): automatisch wiederwecken, solange etwas läuft – sonst ist es still */
+  ctx.addEventListener('statechange',()=>{if(ctx&&ctx.state==='suspended'&&!au.paused)ctx.resume().catch(()=>{})});
   if(has){au.load();au.addEventListener('loadedmetadata',()=>{au.currentTime=t;if(was)au.play()},{once:true})}}
 function eqOpen(o){if(o)eqRender();$('#eq').classList.toggle('open',o)}
 function eqRender(){const e=$('#eq'),sv=()=>{try{localStorage.setItem('nori-eq',JSON.stringify(gains))}catch(x){}};
